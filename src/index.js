@@ -20,7 +20,6 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // 受け取った内容を相手に渡す
   webSocketMessage(sender, message) {
     for (const ws of this.players()) {
       if (ws !== sender) ws.send(message);
@@ -34,12 +33,63 @@ export class Room extends DurableObject {
   }
 }
 
+export class Save extends DurableObject {
+  async load() {
+    return (await this.ctx.storage.get("data")) ?? null;
+  }
+  async store(data) {
+    await this.ctx.storage.put("data", data);
+  }
+}
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+function reply(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: CORS });
+}
+
+function newCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => chars[b % 32]).join("");
+}
+
+// 保存してよい項目だけを取り出す
+function clean(data) {
+  return {
+    name: String(data?.name ?? "Player").slice(0, 10),
+    color: Math.min(3, Math.max(0, Math.trunc(Number(data?.color) || 0))),
+  };
+}
+
+async function handleSave(request, env) {
+  if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (request.method !== "POST") return reply({ error: "method" }, 405);
+  const body = await request.json().catch(() => null);
+  if (!body) return reply({ error: "bad request" }, 400);
+
+  const isNew = body.action === "new";
+  const code = isNew ? newCode() : String(body.code ?? "");
+  if (!/^[A-Z2-9]{16}$/.test(code)) return reply({ error: "not found" }, 404);
+  const box = env.SAVES.get(env.SAVES.idFromName(code));
+
+  if (!isNew && !(await box.load())) return reply({ error: "not found" }, 404);
+  if (isNew || body.action === "store") await box.store(clean(body.data));
+  return reply({ code, data: await box.load() });
+}
+
 export default {
   async fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    if (path === "/save") return handleSave(request, env);
     if (request.headers.get("Upgrade") !== "websocket") {
-      return new Response("ARSENIX rooms OK");
+      return new Response("ARSENIX save OK");
     }
-    const name = new URL(request.url).pathname.slice(1) || "main";
+    const name = path.slice(1) || "main";
     return env.ROOMS.get(env.ROOMS.idFromName(name)).fetch(request);
   },
 };
