@@ -93,11 +93,6 @@ async function handleAuth(request, env, url) {
   const redirect = url.origin + "/auth/callback";
   const clear = "state=; Path=/auth; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
 
-  if (url.pathname === "/auth/check") {
-    const id = env.GOOGLE_CLIENT_ID;
-    return page(`<p>ID: [${id ?? "未登録"}]</p><p>長さ: ${id?.length ?? 0}</p>
-<p>シークレット: ${env.GOOGLE_CLIENT_SECRET ? "登録あり" : "未登録"}</p>`);
-  }
   if (url.pathname === "/auth/start") {
     return page(`<h1>ARSENIX ログイン</h1><p><b>${PURPOSE}</b></p>
 <p>メールアドレス、本名、写真は受け取りません。<a href="/privacy">プライバシーポリシー</a></p>
