@@ -207,22 +207,6 @@ async function handleAccount(request, env) {
   return reply({ data: record.data });
 }
 
-async function handleSave(request, env) {
-  if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
-  if (request.method !== "POST") return reply({ error: "method" }, 405);
-  const body = await request.json().catch(() => null);
-  if (!body) return reply({ error: "bad request" }, 400);
-  const isNew = body.action === "new";
-  const code = isNew ? newCode() : String(body.code ?? "");
-  if (!/^[A-Z2-9]{16}$/.test(code)) return reply({ error: "not found" }, 404);
-  const target = box(env, code);
-  if (!isNew && !(await target.load())) return reply({ error: "not found" }, 404);
-  if (isNew || body.action === "store") {
-    await target.store({ name: str(body.data?.name, 10), color: num(body.data?.color, 0, 3) });
-  }
-  return reply({ code, data: await target.load() });
-}
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -233,7 +217,6 @@ export default {
     }
     if (path.startsWith("/auth/")) return handleAuth(request, env, url);
     if (path === "/account") return handleAccount(request, env);
-    if (path === "/save") return handleSave(request, env);
     if (path === "/privacy") return page(PRIVACY);
     return new Response("ARSENIX account OK");
   },
